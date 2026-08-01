@@ -12,6 +12,8 @@ import Topology from "./pages/Topology";
 import Discovery from "./pages/Discovery";
 import Audit from "./pages/Audit";
 import Settings from "./pages/Settings";
+import Team from "./pages/Team";
+import Account from "./pages/Account";
 import { useAuthStore } from "./store/auth";
 
 function RequireAuth({ children }: { children: JSX.Element }) {
@@ -42,6 +44,8 @@ export default function App() {
         <Route path="/discovery" element={<Discovery />} />
         <Route path="/audit" element={<Audit />} />
         <Route path="/settings" element={<Settings />} />
+        <Route path="/team" element={<Team />} />
+        <Route path="/account" element={<Account />} />
       </Route>
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Routes>

@@ -1,3 +1,5 @@
+import secrets
+import string
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -16,6 +18,13 @@ ALGORITHM = "HS256"
 
 def hash_password(password: str) -> str:
     return pwd_context.hash(password)
+
+
+def generate_temp_password(length: int = 14) -> str:
+    """Einmal-Passwort für neu eingeladene/zurückgesetzte Nutzer (kein E-Mail-Versand
+    vorhanden — der einladende Admin gibt es dem Nutzer außerhalb des Tools weiter)."""
+    alphabet = string.ascii_letters + string.digits
+    return "".join(secrets.choice(alphabet) for _ in range(length))
 
 
 def verify_password(plain: str, hashed: str) -> bool:

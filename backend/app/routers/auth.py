@@ -5,6 +5,7 @@ from app.database import get_db
 from app.deps import get_current_user
 from app.models.org import OrgMembership, User
 from app.schemas.auth import (
+    ChangePasswordRequest,
     Confirm2FARequest,
     Enable2FAResponse,
     LoginRequest,
@@ -18,6 +19,7 @@ from app.security import (
     create_refresh_token,
     decode_token,
     generate_totp_secret,
+    hash_password,
     totp_provisioning_uri,
     verify_password,
     verify_totp,
@@ -83,5 +85,16 @@ def confirm_2fa(payload: Confirm2FARequest, user: User = Depends(get_current_use
     if not user.totp_secret or not verify_totp(user.totp_secret, payload.totp_code):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Code ungültig")
     user.totp_enabled = True
+    db.commit()
+    return {"ok": True}
+
+
+@router.post("/change-password")
+def change_password(payload: ChangePasswordRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if not verify_password(payload.current_password, user.hashed_password):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Aktuelles Passwort ist falsch")
+    if len(payload.new_password) < 8:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Neues Passwort muss mindestens 8 Zeichen haben")
+    user.hashed_password = hash_password(payload.new_password)
     db.commit()
     return {"ok": True}

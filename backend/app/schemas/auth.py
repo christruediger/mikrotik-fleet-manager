@@ -43,3 +43,8 @@ class Enable2FAResponse(BaseModel):
 
 class Confirm2FARequest(BaseModel):
     totp_code: str
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str
+    new_password: str

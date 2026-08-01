@@ -21,7 +21,15 @@ export default function Layout() {
   const isPlatformAdmin = useAuthStore((s) => s.isPlatformAdmin);
   const logout = useAuthStore((s) => s.logout);
 
-  const navItems = isPlatformAdmin ? [...NAV_ITEMS, { to: "/settings", label: "Einstellungen" }] : NAV_ITEMS;
+  const currentOrgRole = memberships.find((m) => m.organization_id === currentOrgId)?.role;
+  const canManageTeam = isPlatformAdmin || currentOrgRole === "org_admin";
+
+  const navItems = [
+    ...NAV_ITEMS,
+    ...(canManageTeam ? [{ to: "/team", label: "Team" }] : []),
+    ...(isPlatformAdmin ? [{ to: "/settings", label: "Einstellungen" }] : []),
+    { to: "/account", label: "Mein Konto" },
+  ];
 
   return (
     <div className="min-h-screen flex flex-col bg-bg text-mtext">

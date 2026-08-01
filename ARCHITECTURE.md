@@ -296,3 +296,41 @@ Damit bleibt die Trennung sauber: Das öffentlich erreichbare Frontend/Backend
 kennt das Tunnel-Token nur verschlüsselt in der DB, der einzige Ort, an dem es
 entschlüsselt existiert, ist die kurzlebige interne Antwort an den Sidecar —
 der wiederum keinerlei Zugriff auf Docker, Host oder andere Container hat.
+
+## 16. Team-/Nutzerverwaltung (Rollen pro Organisation)
+
+Das Rollenmodell (`OrgRole`: `org_admin`/`netadmin`/`viewer`, in
+`app/models/org.py`, durchgesetzt via `deps.require_role`) existierte bereits
+im Datenmodell, aber ohne Verwaltungsoberfläche. Ergänzt:
+
+- **Rollen (UI-Bezeichnung):** Admin (`org_admin`, volle Kontrolle inkl.
+  Nutzerverwaltung), Techniker (`netadmin`, Geräte/VLANs/Rollouts/
+  Provisionierung, keine Nutzerverwaltung), Read-only (`viewer`, nur ansehen).
+- **Endpoints** (`app/routers/orgs.py`, alle org-admin-gated über
+  `_require_org_admin`): `GET /{org_id}/members` (Liste),
+  `PATCH /{org_id}/members/{membership_id}` (Rolle ändern),
+  `DELETE /{org_id}/members/{membership_id}` (entfernen),
+  `POST /{org_id}/members/{membership_id}/reset-password` (Einmal-Passwort
+  neu erzeugen). `POST /{org_id}/invite` erzeugt bei neuen Nutzern ein
+  zufälliges Einmal-Passwort (`security.generate_temp_password`) und gibt es
+  **einmalig** in der API-Antwort zurück — es gibt (noch) keinen
+  SMTP-/E-Mail-Versand, der einladende Admin muss es außerhalb des Tools
+  weitergeben.
+- **Schutz vor Aussperrung:** Der letzte verbleibende `org_admin` einer
+  Organisation kann weder degradiert noch entfernt werden
+  (`_count_org_admins`-Check in beiden Endpoints).
+- **Self-Service:** `POST /api/auth/change-password` erlaubt jedem
+  eingeloggten Nutzer, sein eigenes Passwort zu ändern (verlangt aktuelles
+  Passwort, Mindestlänge 8 Zeichen).
+- **Audit-Log:** Einladen, Rollenänderung, Entfernen und Passwort-Reset
+  werden über `services/audit.log_action` protokolliert (sichtbar unter
+  `/audit`).
+- **Frontend:** `/team` (Mitgliederliste, Einladen-Formular, Rolle per
+  Dropdown ändern, Entfernen, Passwort zurücksetzen — Nav-Eintrag nur für
+  `org_admin`/Plattform-Admin sichtbar) und `/account` (Passwort ändern,
+  für jeden eingeloggten Nutzer sichtbar).
+
+**Bekannte Grenzen (nächste Ausbaustufe):** kein E-Mail-Versand für Einladung/
+Passwort-Reset (Einmal-Passwörter müssen manuell weitergegeben werden), keine
+Frontend-Oberfläche für 2FA-Aktivierung (Backend-Endpoints `/api/auth/2fa/*`
+existieren bereits, aber ungenutzt im Frontend).

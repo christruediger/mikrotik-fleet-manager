@@ -29,10 +29,22 @@ function borderColor(s: SiteOverview): string {
 
 export default function Dashboard() {
   const [overview, setOverview] = useState<Overview | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    api.get("/dashboard/overview").then((r) => setOverview(r.data));
+    api
+      .get("/dashboard/overview")
+      .then((r) => setOverview(r.data))
+      .catch((err) => setError(err?.response?.data?.detail ?? err?.message ?? "Unbekannter Fehler"));
   }, []);
+
+  if (error) {
+    return (
+      <div className="text-down text-sm bg-panel border border-mborder rounded-lg p-4 max-w-lg">
+        Übersicht konnte nicht geladen werden: {error}
+      </div>
+    );
+  }
 
   if (!overview) return <div className="text-muted text-sm">Lade Übersicht…</div>;
 

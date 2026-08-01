@@ -32,9 +32,18 @@ export default function Topology() {
   const [nodes, setNodes] = useState<Node[]>([]);
   const [edges, setEdges] = useState<Edge[]>([]);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const { data } = await api.get("/topology");
+    let data;
+    try {
+      const res = await api.get("/topology");
+      data = res.data;
+      setError(null);
+    } catch (err: any) {
+      setError(err?.response?.data?.detail ?? err?.message ?? "Unbekannter Fehler");
+      return;
+    }
     const cols = 5;
     const rfNodes: Node[] = data.nodes.map((n: TopoNode, idx: number) => ({
       id: n.device_id,
@@ -84,6 +93,11 @@ export default function Topology() {
           {loading ? "Aktualisiere…" : "Neu erkennen (MNDP/LLDP)"}
         </button>
       </div>
+      {error && (
+        <div className="text-down text-sm bg-panel border border-mborder rounded-lg p-4 mb-4">
+          Topologie konnte nicht geladen werden: {error}
+        </div>
+      )}
       <div className="flex-1 bg-panel border border-mborder rounded-lg" style={{ minHeight: 500 }}>
         <ReactFlow nodes={nodes} edges={edges} fitView>
           <Background color="#2a363f" gap={16} />

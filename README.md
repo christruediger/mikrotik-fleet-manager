@@ -200,6 +200,62 @@ existieren, dann `docker compose up -d --build` erneut ausführen.
 `proxmox/install.sh` setzt das bei einer automatisierten Neuinstallation ab
 sofort selbst.
 
+## Updates einspielen
+
+Statt bei jedem Update ein ZIP hoch- und runterzuladen, per Git aktualisieren
+— danach reicht ein `git pull` auf der LXC.
+
+### Erstsetup (einmalig)
+
+1. Privates Repo bei GitHub/GitLab anlegen (z.B. `macht-iot/mikrotik-fleet-manager`).
+2. Lokal auf deinem Mac im Projektordner:
+   ```bash
+   git init
+   git add .
+   git commit -m "Initial commit"
+   git branch -M main
+   git remote add origin git@github.com:<dein-account>/mikrotik-fleet-manager.git
+   git push -u origin main
+   ```
+   `.gitignore` ist schon vorhanden und schließt `.env`, `node_modules`,
+   `__pycache__`, `dist` und `*.db` aus — Secrets landen also nie im Repo.
+3. Auf der LXC das bisherige `/root/mikrotik-fleet-manager2` (o.ä.) EINMALIG
+   durch einen echten Git-Checkout ersetzen. Deine bestehende `.env` bleibt
+   erhalten, da sie nicht Teil des Repos ist:
+   ```bash
+   cd /root
+   cp mikrotik-fleet-manager2/.env /root/env-backup
+   mv mikrotik-fleet-manager2 mikrotik-fleet-manager2.bak   # Sicherheit, kann später gelöscht werden
+   git clone git@github.com:<dein-account>/mikrotik-fleet-manager.git mikrotik-fleet-manager2
+   cp /root/env-backup mikrotik-fleet-manager2/.env
+   ```
+   Für den `git clone` per SSH braucht die LXC einen eigenen SSH-Key mit
+   Lese-Zugriff aufs Repo (Deploy-Key bei GitHub/GitLab anlegen — reicht mit
+   Read-only-Rechten). Alternativ HTTPS mit Personal-Access-Token.
+
+### Laufender Workflow
+
+Auf dem Mac (oder wo auch immer weitergebaut wird): committen und pushen wie
+gewohnt.
+
+Auf der LXC, für jedes Update:
+
+```bash
+cd /root/mikrotik-fleet-manager2
+bash scripts/update.sh
+```
+
+Das Script (`scripts/update.sh`) macht `git pull`, warnt, falls ein Update
+neue Variablen in `.env.example` eingeführt hat, die in deiner lokalen `.env`
+noch fehlen (genau das Szenario, das beim Cloudflare-Tunnel-Feature mit
+`INTERNAL_API_TOKEN` passiert ist), und baut/startet danach
+`docker compose up -d --build` neu. Nur Container mit geänderten Images
+werden neu gebaut — Docker cached den Rest.
+
+Für automatisierte Nightly-Updates ließe sich das Script auch per `cron`
+einplanen; angesichts der Größe der Codebasis empfehle ich aber, Updates
+bewusst manuell anzustoßen, statt sie unbeaufsichtigt laufen zu lassen.
+
 ## Netzwerkvoraussetzungen
 
 - Für lokale MNDP-Discovery (Staging, Geräte im selben Netz) sollte die LXC im

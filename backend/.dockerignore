@@ -1,0 +1,5 @@
+__pycache__
+*.pyc
+test.db
+test.db-journal
+.venv

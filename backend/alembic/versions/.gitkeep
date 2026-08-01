@@ -1,0 +1,7 @@
+Erste Migration erzeugen mit:
+  cd backend && alembic revision --autogenerate -m "init"
+Hinweis: der Backend-Container legt die Tabellen beim Start aktuell per
+Base.metadata.create_all() an (siehe app/main.py), damit das MVP ohne
+manuellen Migrationsschritt sofort lauffähig ist. Für produktive
+Weiterentwicklung sollte darauf umgestellt werden, ausschließlich per
+Alembic-Migration zu schemawechseln.

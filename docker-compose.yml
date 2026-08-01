@@ -1,0 +1,109 @@
+version: "3.9"
+
+# Hinweis zum Networking (wichtig für die MAC-basierte L2-Discovery):
+# Der Celery-Worker (und -Beat) muss MNDP-Broadcasts (UDP 5678) im
+# Management-VLAN der MikroTik-Geräte empfangen können. Ein normales
+# Docker-Bridge-Netzwerk isoliert Broadcasts vom Host-Netz — daher laufen
+# worker/beat mit `network_mode: host` und teilen sich damit direkt das
+# Netzwerk der Proxmox-LXC (die selbst im Management-VLAN hängen sollte,
+# siehe README.md "Netzwerkvoraussetzungen"). Postgres/Redis werden dafür
+# zusätzlich auf 127.0.0.1 des Hosts gebunden, damit der Worker sie trotz
+# Host-Networking erreicht.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: mfm
+      POSTGRES_USER: mfm
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mfm}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5432:5432"
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6379:6379"
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg2://mfm:${POSTGRES_PASSWORD:-mfm}@postgres:5432/mfm
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      - postgres
+      - redis
+    volumes:
+      - firmware_cache:/data/firmware
+    ports:
+      - "8000:8000"
+
+  worker:
+    build: ./backend
+    restart: unless-stopped
+    network_mode: host
+    # NET_ADMIN + /dev/net/tun: der Worker verwaltet direkt das wg0-Interface
+    # auf dem Host-Netzwerk (siehe app/services/wireguard_hub.py) für den
+    # WireGuard-"Dial-Home"-Fernzugriff. UDP $WG_LISTEN_PORT muss am
+    # Proxmox-Host/Router öffentlich freigegeben sein (siehe README).
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg2://mfm:${POSTGRES_PASSWORD:-mfm}@127.0.0.1:5432/mfm
+      REDIS_URL: redis://127.0.0.1:6379/0
+    depends_on:
+      - postgres
+      - redis
+    volumes:
+      - firmware_cache:/data/firmware
+    command: celery -A app.celery_app worker --loglevel=info --concurrency=4
+
+  beat:
+    build: ./backend
+    restart: unless-stopped
+    network_mode: host
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg2://mfm:${POSTGRES_PASSWORD:-mfm}@127.0.0.1:5432/mfm
+      REDIS_URL: redis://127.0.0.1:6379/0
+    depends_on:
+      - postgres
+      - redis
+    command: celery -A app.celery_app beat --loglevel=info
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "8080:80"
+
+  # Cloudflare-Tunnel-Sidecar: verwaltet den `cloudflared`-Prozess selbst,
+  # gesteuert per Settings-Toggle in der Web-UI (siehe /settings). Pollt das
+  # interne, NICHT öffentlich erreichbare Backend-API (siehe
+  # app/routers/internal.py) nach Soll-Zustand (an/aus + Token) und meldet
+  # den Ist-Zustand zurück. Braucht kein Docker-Socket, kein NET_ADMIN, keine
+  # eingehenden Ports — reine Outbound-Verbindung zu Cloudflare.
+  cloudflared:
+    build: ./deployment/cloudflared
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      BACKEND_URL: http://backend:8000
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN}
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:
+  firmware_cache:

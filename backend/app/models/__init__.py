@@ -28,3 +28,13 @@ from app.models.firmware import (  # noqa: F401
 )
 from app.models.audit import AuditLog  # noqa: F401
 from app.models.settings import CloudflaredSettings  # noqa: F401
+from app.models.wifi import (  # noqa: F401
+    ApMapPosition,
+    ApRadioConfig,
+    ApSsidAssignment,
+    FloorPlan,
+    SiteWifiSettings,
+    WifiBand,
+    WifiNetwork,
+    WifiSecurityMode,
+)

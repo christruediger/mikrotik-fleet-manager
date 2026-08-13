@@ -282,3 +282,20 @@ def run_vlan_rollout(job_id: str) -> None:
         apply_plan_to_device(device, changes)
 
     _run_waved_rollout(job_id, apply, snapshot_reason="pre_vlan_change")
+
+
+@celery_app.task
+def push_wifi_config_task(device_id: str) -> list[str]:
+    """Konfiguriert SSIDs/Kanäle eines APs live über die RouterOS-API (siehe
+    app/services/wifi_service.py). Läuft wie jede RouterOS-Schreiboperation
+    ausschließlich im worker-Container, nie synchron im API-Prozess."""
+    from app.services.wifi_service import push_wifi_config_to_device
+
+    db = SessionLocal()
+    try:
+        device = db.get(Device, uuid.UUID(device_id))
+        if not device:
+            return ["Gerät nicht gefunden"]
+        return push_wifi_config_to_device(db, device)
+    finally:
+        db.close()

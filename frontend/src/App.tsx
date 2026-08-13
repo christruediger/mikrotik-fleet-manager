@@ -14,6 +14,7 @@ import Audit from "./pages/Audit";
 import Settings from "./pages/Settings";
 import Team from "./pages/Team";
 import Account from "./pages/Account";
+import Wifi from "./pages/Wifi";
 import { useAuthStore } from "./store/auth";
 
 function RequireAuth({ children }: { children: JSX.Element }) {
@@ -39,6 +40,7 @@ export default function App() {
         <Route path="/rollout-manager" element={<RolloutManager />} />
         <Route path="/sites" element={<Sites />} />
         <Route path="/vlans" element={<Vlans />} />
+        <Route path="/wifi" element={<Wifi />} />
         <Route path="/firmware" element={<Firmware />} />
         <Route path="/topology" element={<Topology />} />
         <Route path="/discovery" element={<Discovery />} />

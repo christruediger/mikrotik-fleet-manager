@@ -168,6 +168,110 @@ class RouterOSClient:
             else:
                 api(cmd="/interface/wireguard/peers/add", **peer_kwargs)
 
+    # --- WLAN (wifiwave2, RouterOS 7) -----------------------------------------------
+    # HINWEIS: Die Property-Pfade der wifiwave2-API (/interface/wifi) haben sich
+    # zwischen RouterOS-7-Minor-Versionen mehrfach geändert (u.a. Umbenennung von
+    # /interface/wifiwave2 zu /interface/wifi, Verschachtelung von
+    # configuration./security./channel./datapath.-Properties). Die untenstehenden
+    # Property-Namen entsprechen dem Stand RouterOS 7.15/7.16 (stable) — bei
+    # abweichenden Versionen vor dem produktiven Rollout einmal gegen ein reales
+    # Gerät verifizieren (`/interface/wifi print detail` in der RouterOS-Konsole,
+    # ggf. Property-Namen hier anpassen). Betrifft NUR wifiwave2-fähige Geräte
+    # (RouterOS 7 mit neueren WLAN-Chipsätzen, z.B. hAP ax) — das alte, legacy
+    # `/interface/wireless`-Paket wird hier bewusst nicht unterstützt.
+
+    def list_wifi_radios(self) -> list[dict]:
+        """Alle WLAN-Interfaces des Geräts (physische Radios + virtuelle
+        Multi-SSID-Interfaces, letztere erkennbar an gesetztem 'master-interface')."""
+        with self._api() as api:
+            return list(api(cmd="/interface/wifi/print"))
+
+    def configure_wifi_interface(
+        self,
+        interface_name: str,
+        ssid: str,
+        security_mode: str,  # open|wpa2_psk|wpa3_psk|wpa2_wpa3_psk
+        passphrase: str,
+        hidden_ssid: bool,
+        client_isolation: bool,
+        bridge_name: str = "bridge",
+        vlan_id: int | None = None,
+        master_interface: str | None = None,
+        disabled: bool = False,
+    ) -> None:
+        """Erstellt/aktualisiert ein WLAN-Interface mit SSID+Security+Datapath.
+        `master_interface` gesetzt = virtuelles Multi-SSID-Interface auf einem
+        bereits vorhandenen physischen Radio (Mehrfach-SSID pro Band); None =
+        physisches Radio wird direkt konfiguriert."""
+        auth_types = {
+            "open": "",
+            "wpa2_psk": "wpa2-psk",
+            "wpa3_psk": "wpa3-psk",
+            "wpa2_wpa3_psk": "wpa2-psk,wpa3-psk",
+        }.get(security_mode, "wpa2-psk")
+
+        set_kwargs: dict[str, str] = {
+            "configuration.mode": "ap",
+            "configuration.ssid": ssid,
+            "configuration.hide-ssid": "yes" if hidden_ssid else "no",
+            "security.authentication-types": auth_types,
+            "datapath.bridge": bridge_name,
+            "datapath.client-isolation": "yes" if client_isolation else "no",
+            "disabled": "yes" if disabled else "no",
+        }
+        if auth_types:
+            set_kwargs["security.passphrase"] = passphrase
+        if vlan_id:
+            set_kwargs["datapath.vlan-id"] = str(vlan_id)
+
+        with self._api() as api:
+            existing = list(api(cmd="/interface/wifi/print", QUERY=[Key("name") == interface_name]))
+            if existing:
+                api(cmd="/interface/wifi/set", **{".id": existing[0][".id"], **set_kwargs})
+            else:
+                add_kwargs: dict[str, str] = {"name": interface_name, **set_kwargs}
+                if master_interface:
+                    add_kwargs["master-interface"] = master_interface
+                api(cmd="/interface/wifi/add", **add_kwargs)
+
+    def configure_wifi_channel(
+        self,
+        interface_name: str,
+        band: str,  # roher RouterOS-Bandstring, z.B. "5ghz-ax" — abhängig vom Chipsatz
+        channel_mhz: int | None,
+        width_mhz: int = 20,
+        tx_power_dbm: int | None = None,
+    ) -> None:
+        """Setzt Kanal/Breite/Sendeleistung auf dem PHYSISCHEN Radio-Interface
+        (auf virtuellen Multi-SSID-Interfaces wirkungslos/nicht vorgesehen)."""
+        set_kwargs: dict[str, str] = {
+            "channel.band": band,
+            "channel.width": f"{width_mhz}mhz",
+            "channel.frequency": str(channel_mhz) if channel_mhz else "auto",
+        }
+        if tx_power_dbm is not None:
+            set_kwargs["channel.tx-power"] = str(tx_power_dbm)
+
+        with self._api() as api:
+            existing = list(api(cmd="/interface/wifi/print", QUERY=[Key("name") == interface_name]))
+            if not existing:
+                raise ValueError(f"WLAN-Interface {interface_name} existiert nicht auf dem Gerät")
+            api(cmd="/interface/wifi/set", **{".id": existing[0][".id"], **set_kwargs})
+
+    def disable_wifi_interface(self, interface_name: str) -> None:
+        with self._api() as api:
+            existing = list(api(cmd="/interface/wifi/print", QUERY=[Key("name") == interface_name]))
+            if existing:
+                api(cmd="/interface/wifi/set", **{".id": existing[0][".id"], "disabled": "yes"})
+
+    def remove_wifi_interface(self, interface_name: str) -> None:
+        """Entfernt ein virtuelles Multi-SSID-Interface komplett (physische
+        Radios sollten nie entfernt, nur deaktiviert werden)."""
+        with self._api() as api:
+            existing = list(api(cmd="/interface/wifi/print", QUERY=[Key("name") == interface_name]))
+            if existing:
+                api(cmd="/interface/wifi/remove", **{".id": existing[0][".id"]})
+
     def download_file_via_sftp(self, remote_filename: str, local_path: str) -> None:
         transport = paramiko.Transport((self.creds.host, self.creds.ssh_port))
         try:

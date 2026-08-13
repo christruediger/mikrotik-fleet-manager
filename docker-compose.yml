@@ -41,6 +41,7 @@ services:
       - redis
     volumes:
       - firmware_cache:/data/firmware
+      - floorplan_storage:/data/floorplans
     ports:
       - "8000:8000"
 
@@ -107,3 +108,4 @@ services:
 volumes:
   postgres_data:
   firmware_cache:
+  floorplan_storage:

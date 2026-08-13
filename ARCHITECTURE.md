@@ -334,3 +334,69 @@ im Datenmodell, aber ohne Verwaltungsoberfläche. Ergänzt:
 Passwort-Reset (Einmal-Passwörter müssen manuell weitergegeben werden), keine
 Frontend-Oberfläche für 2FA-Aktivierung (Backend-Endpoints `/api/auth/2fa/*`
 existieren bereits, aber ungenutzt im Frontend).
+
+## 17. WLAN-Verwaltung
+
+Direkte Einzelkonfiguration je Access Point (kein CAPsMAN — bewusste
+Design-Entscheidung, siehe unten), über die RouterOS-7-wifiwave2-API
+(`/interface/wifi`), analog zum UniFi-Modell: der Controller (unser Tool)
+entscheidet, jeder AP bekommt seine Konfiguration einzeln gepusht, kein AP
+ist von einem anderen AP als "Master" abhängig.
+
+**Datenmodell** (`app/models/wifi.py`):
+- `WifiNetwork` — SSID-Vorlage pro Organisation (Name, SSID, Security-Modus,
+  verschlüsselte Passphrase, optionale VLAN-Verknüpfung, Band, Hidden/
+  Client-Isolation-Flags). Eine Vorlage kann auf beliebig vielen APs
+  ausgerollt werden.
+- `ApRadioConfig` — physische Funkeinstellungen eines Geräts pro Band
+  (Kanal, Kanalbreite, Sendeleistung). Enthält bewusst `radio_interface_name`
+  und `channel_band_string` als manuell zu pflegende Felder (z. B. "wifi2" /
+  "5ghz-ax") statt automatischer Erkennung — RouterOS-Interface-Namen und
+  Chipsatz-Bandstrings unterscheiden sich je Gerätemodell, ein falscher
+  automatischer Rateversuch wäre riskanter als eine einmalige manuelle
+  Ersteinrichtung pro Modell.
+- `ApSsidAssignment` — welche SSID auf welchem AP aktiv sein soll.
+- `FloorPlan` / `ApMapPosition` — Grundriss-Bild pro Standort + Pixel-Position
+  je AP darauf (Basis der Drag&Drop-Karte im Frontend).
+- `SiteWifiSettings` — Kanal-Pool pro Standort/Band für die Kanalplanung
+  (Default eine verbreitete, meist unkritische Auswahl; bewusst kein
+  hartkodiertes regulatorisches Kanal-Set, da Länder-/DFS-Vorschriften
+  variieren — der Admin trägt die für seine Region zulässigen Kanäle ein).
+
+**RouterOS-Anbindung** (`app/services/routeros_client.py`): `list_wifi_radios`,
+`configure_wifi_interface` (SSID/Security/Datapath, physisch oder virtuelles
+Multi-SSID-Interface via `master-interface`), `configure_wifi_channel`,
+`disable_wifi_interface`, `remove_wifi_interface`. Property-Pfade entsprechen
+RouterOS 7.15/7.16 (stable) — bei Abweichungen vor produktivem Rollout gegen
+ein reales Gerät verifizieren (`/interface/wifi print detail`). Nur
+wifiwave2-fähige Geräte unterstützt, nicht das alte `/interface/wireless`.
+
+**Push-Ablauf** (`app/services/wifi_service.py` + `push_wifi_config_task` in
+`app/tasks.py`, läuft wie jede RouterOS-Schreiboperation ausschließlich im
+`worker`-Container): pro aktivem Radio wird zuerst der Kanal konfiguriert,
+danach werden alle zugewiesenen, zum Band passenden SSIDs ausgerollt — die
+erste direkt auf dem physischen Interface, weitere als virtuelle
+Multi-SSID-Interfaces (`<radio>-vap1`, `<radio>-vap2`, ...). Fehler auf
+einzelnen Radios/SSIDs brechen den restlichen Push nicht ab, sondern werden
+gesammelt in `ApRadioConfig.last_push_error` gespeichert und im Frontend
+angezeigt.
+
+**Kanalplanung** (`plan_channels_for_site`): einfache Greedy-Heuristik auf
+Basis der Grundriss-Pixel-Abstände zwischen AP-Positionen (kein Meter-Maß,
+keine Kalibrierung) — APs mit vielen "nahen" Nachbarn werden zuerst
+eingeplant und bekommen jeweils den ersten Kanal aus dem Standort-Pool, der
+bei keinem bereits zugewiesenen nahen Nachbarn verwendet wird. Kein
+vollständiger Graph-Färbungs-Optimierer und kein Spektrum-Scan — pusht die
+berechneten Kanäle außerdem nicht automatisch aufs Gerät, sondern nur in die
+Datenbank, damit der Admin das Ergebnis vor dem Rollout sieht.
+
+**Frontend** (`/wifi`): SSID-Verwaltung, pro AP Radio-Konfiguration (Interface-
+Name/Bandstring/Kanal/Breite) und SSID-Zuweisung per Klick-Chips, Grundriss-
+Upload mit "AP anklicken → auf Karte loslassen"-Platzierung (vereinfachtes
+Drag&Drop ohne zusätzliche Bibliothek), Button für automatische Kanalplanung.
+
+**Bekannte Grenzen (nächste Ausbaustufe):** kein automatisches Aufräumen
+verwaister virtueller Multi-SSID-Interfaces, wenn eine SSID-Zuweisung entfernt
+wird (nächster Push überschreibt/ergänzt, löscht aber alte `-vapN`-Interfaces
+nicht automatisch); kein Live-Client-Count/Signal-Stärke-Overlay auf der
+Karte; Kanalplanung nutzt keine echten Scan-/Interferenzdaten.

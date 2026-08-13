@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import get_settings
 from app.database import Base, SessionLocal, engine
 from app.models.org import User
-from app.routers import auth, orgs, sites, devices, discovery, vlans, firmware, topology, audit, staging, dashboard, rma, settings as settings_router, internal
+from app.routers import auth, orgs, sites, devices, discovery, vlans, firmware, topology, audit, staging, dashboard, rma, settings as settings_router, internal, wifi
 from app.security import hash_password
 
 logging.basicConfig(level=logging.INFO)
@@ -36,6 +36,7 @@ app.include_router(dashboard.router)
 app.include_router(rma.router)
 app.include_router(settings_router.router)
 app.include_router(internal.router)
+app.include_router(wifi.router)
 
 
 @app.on_event("startup")

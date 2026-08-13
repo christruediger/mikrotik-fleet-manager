@@ -8,6 +8,7 @@ const NAV_ITEMS = [
   { to: "/rollout-manager", label: "Rollout-Manager" },
   { to: "/sites", label: "Standorte" },
   { to: "/vlans", label: "VLANs" },
+  { to: "/wifi", label: "WLAN" },
   { to: "/firmware", label: "Firmware-Rollouts" },
   { to: "/topology", label: "Topologie" },
   { to: "/discovery", label: "Provisionierung" },

@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     mndp_enabled: bool = True
     firmware_download_base_url: str = "https://upgrade.mikrotik.com"
     firmware_cache_dir: str = "/data/firmware"
+    floorplan_storage_dir: str = "/data/floorplans"
 
     # Rollout defaults
     default_canary_count: int = 2

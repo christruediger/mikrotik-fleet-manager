@@ -400,3 +400,33 @@ verwaister virtueller Multi-SSID-Interfaces, wenn eine SSID-Zuweisung entfernt
 wird (nächster Push überschreibt/ergänzt, löscht aber alte `-vapN`-Interfaces
 nicht automatisch); kein Live-Client-Count/Signal-Stärke-Overlay auf der
 Karte; Kanalplanung nutzt keine echten Scan-/Interferenzdaten.
+
+## 18. Pflicht-Setup eigener Zugangsdaten beim ersten Login
+
+`User.must_change_password` wird `True` gesetzt bei: initialem
+Admin-Bootstrap (`app/main.py :: on_startup`), Einladung eines neuen Nutzers
+mit automatisch generiertem Einmal-Passwort (`routers/orgs.py :: invite_user`)
+und Admin-Passwort-Reset für ein Mitglied (`.../reset-password`). Die
+Login-Antwort (`TokenResponse.must_change_password`) transportiert das Flag an
+den Client.
+
+`POST /api/auth/complete-setup` (neues Passwort + optional Name) ist bewusst
+so gebaut, dass es **kein aktuelles Passwort** verlangt — der Nutzer hat sich
+gerade erst per Login damit authentifiziert. Nutzbar nur, solange das Flag
+gesetzt ist (sonst 400), damit dieser Weg nicht als Umgehung des normalen,
+passwortpflichtigen `change-password`-Endpoints missbraucht werden kann. Nach
+erfolgreichem Setup (oder normalem `change-password`) wird das Flag auf
+`False` gesetzt.
+
+Frontend: `RequireAuth` in `App.tsx` leitet bei gesetztem Flag zwingend auf
+`/setup-account` um, egal welche Route ursprünglich angesteuert wurde — erst
+nach abgeschlossenem Setup ist der Rest des Tools erreichbar.
+
+**Nebenbei gefundener und gefixter Bug:** `UserOut.model_validate(user)` in
+`routers/auth.py` crashte bei jedem `/api/auth/me`-Aufruf für einen Nutzer mit
+mindestens einer Organisations-Mitgliedschaft (`ValidationError`, da
+`User.memberships` rohe `OrgMembership`-ORM-Objekte liefert, deren Form nicht
+zu `MembershipOut` passt — `organization_name` existiert dort nicht direkt).
+Betraf jeden echten Login-Vorgang im Produktivbetrieb, nicht nur das neue
+Setup-Feature. Gefixt durch einen `_user_out()`-Helper, der `UserOut` manuell
+statt über automatische ORM-Attribut-Validierung baut.

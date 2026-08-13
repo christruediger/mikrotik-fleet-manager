@@ -12,9 +12,11 @@ interface AuthState {
   memberships: Membership[];
   currentOrgId: string | null;
   isPlatformAdmin: boolean;
-  setSession: (accessToken: string, refreshToken: string) => void;
+  mustChangePassword: boolean;
+  setSession: (accessToken: string, refreshToken: string, mustChangePassword?: boolean) => void;
   setMemberships: (memberships: Membership[], isPlatformAdmin: boolean) => void;
   setCurrentOrg: (orgId: string) => void;
+  setMustChangePassword: (value: boolean) => void;
   logout: () => void;
 }
 
@@ -24,7 +26,9 @@ export const useAuthStore = create<AuthState>((set) => ({
   memberships: [],
   currentOrgId: null,
   isPlatformAdmin: false,
-  setSession: (accessToken, refreshToken) => set({ accessToken, refreshToken }),
+  mustChangePassword: false,
+  setSession: (accessToken, refreshToken, mustChangePassword = false) =>
+    set({ accessToken, refreshToken, mustChangePassword }),
   setMemberships: (memberships, isPlatformAdmin) =>
     set((state) => ({
       memberships,
@@ -32,5 +36,7 @@ export const useAuthStore = create<AuthState>((set) => ({
       currentOrgId: state.currentOrgId ?? memberships[0]?.organization_id ?? null,
     })),
   setCurrentOrg: (orgId) => set({ currentOrgId: orgId }),
-  logout: () => set({ accessToken: null, refreshToken: null, memberships: [], currentOrgId: null }),
+  setMustChangePassword: (value) => set({ mustChangePassword: value }),
+  logout: () =>
+    set({ accessToken: null, refreshToken: null, memberships: [], currentOrgId: null, mustChangePassword: false }),
 }));

@@ -13,6 +13,7 @@ class TokenResponse(BaseModel):
     access_token: str
     refresh_token: str
     token_type: str = "bearer"
+    must_change_password: bool = False
 
 
 class RefreshRequest(BaseModel):
@@ -24,6 +25,8 @@ class MembershipOut(BaseModel):
     organization_name: str
     role: str
 
+    model_config = {"from_attributes": True}
+
 
 class UserOut(BaseModel):
     id: uuid.UUID
@@ -31,6 +34,7 @@ class UserOut(BaseModel):
     full_name: str
     is_platform_admin: bool
     totp_enabled: bool
+    must_change_password: bool
     memberships: list[MembershipOut] = []
 
     model_config = {"from_attributes": True}
@@ -48,3 +52,8 @@ class Confirm2FARequest(BaseModel):
 class ChangePasswordRequest(BaseModel):
     current_password: str
     new_password: str
+
+
+class CompleteSetupRequest(BaseModel):
+    new_password: str
+    full_name: str | None = None

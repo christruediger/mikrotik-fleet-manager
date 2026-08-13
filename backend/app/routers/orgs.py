@@ -74,6 +74,7 @@ def invite_user(org_id: uuid.UUID, payload: InviteUserRequest, user: User = Depe
             email=payload.email,
             full_name=payload.full_name,
             hashed_password=hash_password(temp_password),
+            must_change_password=True,
         )
         db.add(target)
         db.flush()
@@ -198,6 +199,7 @@ def reset_member_password(
 
     temp_password = generate_temp_password()
     membership.user.hashed_password = hash_password(temp_password)
+    membership.user.must_change_password = True
     log_action(db, org_id, user.id, "member.password_reset", "user", str(membership.user_id), {"email": membership.user.email})
     db.commit()
     return ResetMemberPasswordResponse(temporary_password=temp_password)

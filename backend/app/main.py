@@ -53,6 +53,7 @@ def on_startup() -> None:
                 hashed_password=hash_password(settings.initial_admin_password),
                 full_name="Platform Admin",
                 is_platform_admin=True,
+                must_change_password=True,
             )
             db.add(admin)
             db.commit()

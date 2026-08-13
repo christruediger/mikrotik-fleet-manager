@@ -38,6 +38,11 @@ class User(Base, UUIDPKMixin, TimestampMixin):
     totp_secret: Mapped[str | None] = mapped_column(String(64), nullable=True)
     totp_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
 
+    # True nach Erstanlage (initialer Admin-Bootstrap, Einladung mit
+    # generiertem Einmal-Passwort, Admin-Passwort-Reset) — erzwingt im
+    # Frontend eine Pflicht-Setup-Seite, bevor der Rest des Tools nutzbar ist.
+    must_change_password: Mapped[bool] = mapped_column(Boolean, default=False)
+
     memberships: Mapped[list["OrgMembership"]] = relationship(back_populates="user")
 
 

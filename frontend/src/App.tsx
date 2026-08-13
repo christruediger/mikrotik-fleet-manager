@@ -15,9 +15,21 @@ import Settings from "./pages/Settings";
 import Team from "./pages/Team";
 import Account from "./pages/Account";
 import Wifi from "./pages/Wifi";
+import SetupAccount from "./pages/SetupAccount";
 import { useAuthStore } from "./store/auth";
 
 function RequireAuth({ children }: { children: JSX.Element }) {
+  const accessToken = useAuthStore((s) => s.accessToken);
+  const mustChangePassword = useAuthStore((s) => s.mustChangePassword);
+  if (!accessToken) return <Navigate to="/login" replace />;
+  // Erzwingt das Pflicht-Setup nach Login mit Einmal-Passwort (initialer
+  // Admin-Bootstrap, Einladung, Admin-Passwort-Reset) — egal welche Route
+  // versucht wird, solange das Flag gesetzt ist.
+  if (mustChangePassword) return <Navigate to="/setup-account" replace />;
+  return children;
+}
+
+function RequireAuthOnly({ children }: { children: JSX.Element }) {
   const accessToken = useAuthStore((s) => s.accessToken);
   if (!accessToken) return <Navigate to="/login" replace />;
   return children;
@@ -27,6 +39,14 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route
+        path="/setup-account"
+        element={
+          <RequireAuthOnly>
+            <SetupAccount />
+          </RequireAuthOnly>
+        }
+      />
       <Route
         element={
           <RequireAuth>

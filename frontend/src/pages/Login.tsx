@@ -22,13 +22,13 @@ export default function Login() {
         password,
         totp_code: totpCode || null,
       });
-      setSession(data.access_token, data.refresh_token);
+      setSession(data.access_token, data.refresh_token, data.must_change_password);
 
       const me = await api.get("/auth/me", {
         headers: { Authorization: `Bearer ${data.access_token}` },
       });
       setMemberships(me.data.memberships, me.data.is_platform_admin);
-      navigate("/dashboard");
+      navigate(data.must_change_password ? "/setup-account" : "/dashboard");
     } catch (err: any) {
       setError(err?.response?.data?.detail ?? "Login fehlgeschlagen");
     }
